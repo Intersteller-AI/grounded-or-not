@@ -1,5 +1,7 @@
 # Grounded or not
 
+Repository: https://github.com/Intersteller-AI/grounded-or-not
+
 A small, deterministic checker for AI support answers. Give it a reference document (e.g. a refund
 policy) and an AI-written answer. It splits the answer into claims and reports, for each claim, whether
 the document supports it, along with the reference sentence it matched and the reason.
@@ -30,6 +32,7 @@ Required facts the answer left out:
 Requires Python 3.8 or newer (tested on 3.10). pytest is the only dependency, and only the tests need it.
 
 ```bash
+git clone https://github.com/Intersteller-AI/grounded-or-not.git && cd grounded-or-not
 python -m grounded examples/refund_policy.txt examples/answer_partial.txt          # table
 python -m grounded examples/refund_policy.txt examples/answer_partial.txt --json   # JSON
 pytest                                                                             # 15 tests
