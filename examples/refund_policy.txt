@@ -1,0 +1,10 @@
+# Example Store refund policy (sample data for the checker)
+# Lines starting with "MUST:" are required facts an answer should mention.
+MUST: Items can be returned within 14 days of delivery.
+MUST: Returned items must be unused and in their original packaging.
+A receipt or order number is required for every return.
+Refunds are issued to the original payment method within 5 business days of receiving the return.
+Digital products and gift cards are non-refundable.
+Customers pay return shipping unless the item arrived damaged.
+Damaged items can be exchanged for the same product at no cost.
+Sale items can only be returned for store credit.
