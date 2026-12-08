@@ -31,7 +31,7 @@ Required facts the answer left out:
 
 ## How to run it
 
-Requires Python 3.9 or newer; CI runs the tests on 3.9–3.14. pytest is the only dependency, and only the
+Requires Python 3.10 or newer; CI runs the tests on 3.10–3.14. pytest is the only dependency, and only the
 tests need it.
 
 ```bash
