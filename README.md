@@ -1,5 +1,7 @@
 # Grounded or not
 
+[![tests](https://github.com/Intersteller-AI/grounded-or-not/actions/workflows/tests.yml/badge.svg)](https://github.com/Intersteller-AI/grounded-or-not/actions/workflows/tests.yml)
+
 Repository: https://github.com/Intersteller-AI/grounded-or-not
 
 A small, deterministic checker for AI support answers. Give it a reference document (e.g. a refund
@@ -29,7 +31,8 @@ Required facts the answer left out:
 
 ## How to run it
 
-Requires Python 3.8 or newer (tested on 3.10). pytest is the only dependency, and only the tests need it.
+Requires Python 3.9 or newer; CI runs the tests on 3.9–3.14. pytest is the only dependency, and only the
+tests need it.
 
 ```bash
 git clone https://github.com/Intersteller-AI/grounded-or-not.git && cd grounded-or-not
