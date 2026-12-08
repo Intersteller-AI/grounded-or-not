@@ -112,3 +112,7 @@ Overlap would still pick the candidate sentences and the number and negation che
 guards, but a model would make the final call. I'd turn the examples plus the failure cases above into a
 small labelled set (claim, gold verdict) and report accuracy for both backends. Thresholds would then be
 tuned on that set, not by eye.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
