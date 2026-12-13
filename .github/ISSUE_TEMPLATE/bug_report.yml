@@ -1,0 +1,32 @@
+name: Bug report
+description: Something crashes, errors, or doesn't install or run as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Command line (python -m grounded)
+        - Python library
+        - MCP server (Claude Code / Claude Desktop)
+        - Installation
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "e.g. Windows 11, Python 3.12, mcp 2.3.0, commit a1b2c3d"
