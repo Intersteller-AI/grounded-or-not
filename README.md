@@ -1,14 +1,19 @@
 # Grounded or not
 
 [![tests](https://github.com/Intersteller-AI/grounded-or-not/actions/workflows/tests.yml/badge.svg)](https://github.com/Intersteller-AI/grounded-or-not/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 
-Repository: https://github.com/Intersteller-AI/grounded-or-not
+**Check whether an AI answer actually says what your policy says.**
 
-A small, deterministic checker for AI support answers. Give it a reference document (e.g. a refund
-policy) and an AI-written answer. It splits the answer into claims and reports, for each claim, whether
-the document supports it, along with the reference sentence it matched and the reason.
+A support assistant answers customers from a policy document, and sometimes it adds things the policy
+never says. Grounded or not splits the answer into claims and tells you, for each one, whether the
+document supports it, which sentence it matched, and why.
 
-It uses only the Python standard library: no network calls, LLMs or models.
+- **Deterministic.** The same input always gives the same verdict. No LLM, no model, no network calls.
+- **No dependencies.** The core is the Python standard library only.
+- **Three ways to use it:** a command-line tool, a Python function, and an MCP server so Claude can call
+  it as a tool.
 
 ```text
 #  | VERDICT     | CLAIM                        | EVIDENCE                     | REASON
@@ -29,70 +34,151 @@ Required facts the answer left out:
   - Returned items must be unused and in their original packaging.
 ```
 
-## How to run it
+## Contents
 
-Requires Python 3.10 or newer; CI runs the tests on 3.10–3.14. pytest is the only dependency, and only the
-tests need it.
+- [Quick start](#quick-start)
+- [Use it from the command line](#use-it-from-the-command-line)
+- [Use it from Python](#use-it-from-python)
+- [Use it from Claude (MCP server)](#use-it-from-claude-mcp-server)
+- [Writing your reference document](#writing-your-reference-document)
+- [What the verdicts mean](#what-the-verdicts-mean)
+- [How it works](#how-it-works)
+- [Where it gets it wrong](#where-it-gets-it-wrong)
+- [What I'd change with more time](#what-id-change-with-more-time)
+- [Contributing](#contributing) · [License](#license)
+
+## Quick start
+
+You need Python 3.10 or newer. Nothing else is required to run the checker.
 
 ```bash
-git clone https://github.com/Intersteller-AI/grounded-or-not.git && cd grounded-or-not
-python -m grounded examples/refund_policy.txt examples/answer_partial.txt          # table
-python -m grounded examples/refund_policy.txt examples/answer_partial.txt --json   # JSON
-pytest                                                                             # 15 tests (+18 with mcp)
+git clone https://github.com/Intersteller-AI/grounded-or-not.git
+cd grounded-or-not
+python -m grounded examples/refund_policy.txt examples/answer_unsupported.txt
 ```
 
-As a library:
+That prints the table above. To run the tests, install pytest and run it from the repo folder:
+
+```bash
+pip install pytest
+pytest            # 15 tests; the MCP tests are skipped unless the mcp extra is installed
+```
+
+## Use it from the command line
+
+```bash
+python -m grounded REFERENCE_FILE ANSWER_FILE [--json]
+```
+
+| Argument | Meaning |
+|---|---|
+| `REFERENCE_FILE` | The policy or document the answer should rely on (UTF-8 text). |
+| `ANSWER_FILE` | The AI-written answer to check (UTF-8 text). |
+| `--json` | Print JSON instead of the table, for scripts and pipelines. |
+
+The table wraps to fit your terminal width. It ends with an overall verdict and any [required facts](#writing-your-reference-document)
+the answer left out. With `--json` you get the same information:
+
+```json
+{
+  "overall": "UNSUPPORTED",
+  "claims": [
+    {
+      "claim": "Gift cards are refundable",
+      "verdict": "CONTRADICTS",
+      "evidence": "Digital products and gift cards are non-refundable.",
+      "reason": "negation mismatch: only the evidence is negated"
+    }
+  ],
+  "missing_required": ["Items can be returned within 14 days of delivery."]
+}
+```
+
+(Shortened; the real output lists every claim.) The command always exits with code 0. Read `overall` to
+decide what to do in a script.
+
+## Use it from Python
 
 ```python
 from grounded import check, overall, missing_facts
 
-results = check(reference_text, answer_text)  # [{claim, verdict, evidence, reason}, ...]
-overall(results)                              # SUPPORTED / PARTIAL / UNSUPPORTED for the whole answer
-missing_facts(reference_text, results)        # "MUST:" lines the answer never covered
+policy = open("examples/refund_policy.txt", encoding="utf-8").read()
+answer = "You can return items within 30 days of delivery. Gift cards are refundable."
+
+results = check(policy, answer)   # one dict per claim: {claim, verdict, evidence, reason}
+overall(results)                  # "UNSUPPORTED"
+missing_facts(policy, results)    # required ("MUST:") facts the answer didn't cover
+
+for r in results:
+    print(r["verdict"], "-", r["claim"], "-", r["reason"])
 ```
 
-The `examples/` folder holds a policy and four answers:
+`check` returns a list of plain dicts, so you can log them, store them, or turn them into JSON directly.
 
-| File | Per-claim verdicts | Overall |
-|---|---|---|
-| `answer_supported.txt` | 4 × SUPPORTED | SUPPORTED |
-| `answer_unsupported.txt` | 30 vs 14 days, "refundable" vs "non-refundable", an invented bonus | UNSUPPORTED |
-| `answer_partial.txt` | 2 × SUPPORTED, 1 × PARTIAL (adds "or a cash refund") | PARTIAL |
-| `answer_offtopic.txt` | warehouse and delivery talk, nothing matches | UNSUPPORTED |
+## Use it from Claude (MCP server)
 
-## Use it from Claude
+The repo includes an [MCP](https://modelcontextprotocol.io) server, so Claude Code or Claude Desktop can
+call the checker as a tool. You can then ask Claude something like *"check this answer against the refund
+policy"*, or have it check its own drafts before showing them to you. The server runs locally over stdio
+and makes no network or LLM calls.
 
-`grounded/mcp_server.py` is an MCP server (stdio) that lets Claude Code or Claude Desktop call the checker
-as a tool. It wraps the same functions: no network or LLM calls, and no telemetry. It needs the optional
-`mcp` extra; the core above stays dependency-free.
+### 1. Install with the `mcp` extra
+
+The MCP server needs the official MCP Python SDK. The core checker doesn't, so it is an optional extra.
+
+macOS / Linux:
 
 ```bash
-git clone https://github.com/Intersteller-AI/grounded-or-not.git && cd grounded-or-not
-python -m venv .venv && .venv/bin/pip install -e ".[mcp]"        # Windows: .venv\Scripts\pip
-# or without cloning: pip install "grounded-or-not[mcp] @ git+https://github.com/Intersteller-AI/grounded-or-not"
+cd grounded-or-not
+python -m venv .venv
+.venv/bin/pip install -e ".[mcp]"
 ```
 
-It provides two read-only tools, both returning `{overall, claims: [{claim, verdict, evidence, reason}],
-missing_required}`:
+Windows (PowerShell):
 
-- `check_answer(reference, answer)` checks two texts.
-- `check_answer_files(reference_path, answer_path)` reads two files. Paths are relative to the folder in
-  `GROUNDED_ROOT`, and anything outside that folder is refused. If `GROUNDED_ROOT` is unset, file access
-  is off.
+```powershell
+cd grounded-or-not
+python -m venv .venv
+.venv\Scripts\pip install -e ".[mcp]"
+```
 
-Empty input, and texts or files over 200 KB, come back as readable tool errors.
+Without cloning: `pip install "grounded-or-not[mcp] @ git+https://github.com/Intersteller-AI/grounded-or-not"`.
 
-**Claude Code.** Run this from the repo folder; it uses absolute paths, so it works from anywhere after that:
+This installs a `grounded-mcp` command. `python -m grounded.mcp_server` starts the same server.
+
+### 2. Choose which folder it may read
+
+The file-reading tool can only open files inside one folder, set by the `GROUNDED_ROOT` environment
+variable. Paths outside it, including `..` tricks and symlinks, are refused. If `GROUNDED_ROOT` is not
+set, file reading is off and only the text tool works. Point it at the folder that holds your policies,
+or at the repo folder to try the examples.
+
+### 3. Register it
+
+**Claude Code.** Run this in the repo folder:
 
 ```bash
+# macOS / Linux
 claude mcp add grounded -e GROUNDED_ROOT="$(pwd)" -- "$(pwd)/.venv/bin/grounded-mcp"
+```
+
+```powershell
+# Windows (PowerShell)
+claude mcp add grounded -e GROUNDED_ROOT="$PWD" -- "$PWD\.venv\Scripts\grounded-mcp.exe"
+```
+
+Then check that it connected:
+
+```bash
 claude mcp list        # should show: grounded: ... - ✔ Connected
 ```
 
-On Windows, use `.venv\Scripts\grounded-mcp.exe` instead. `python -m grounded.mcp_server` also works as the
-command.
+By default the server is only available in the folder where you ran the command. Add `-s user` to make it
+available in every project. Start a new Claude Code session after adding it.
 
-**Claude Desktop.** Add this to `claude_desktop_config.json` and restart the app:
+**Claude Desktop.** Open the config file from *Settings → Developer → Edit Config*. It lives at
+`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and
+`%APPDATA%\Claude\claude_desktop_config.json` on Windows. Add this, then restart the app:
 
 ```json
 {
@@ -100,16 +186,37 @@ command.
     "grounded": {
       "command": "/absolute/path/to/grounded-or-not/.venv/bin/grounded-mcp",
       "args": [],
-      "env": { "GROUNDED_ROOT": "/absolute/path/to/grounded-or-not" }
+      "env": { "GROUNDED_ROOT": "/absolute/path/to/your/policies" }
     }
   }
 }
 ```
 
-On Windows, escape the backslashes, e.g. `"C:\\path\\to\\grounded-or-not\\.venv\\Scripts\\grounded-mcp.exe"`.
+On Windows, use the `.exe` path and escape the backslashes, for example
+`"C:\\Users\\you\\grounded-or-not\\.venv\\Scripts\\grounded-mcp.exe"`.
 
-**Example.** Ask Claude to *"check examples/answer_unsupported.txt against the refund policy in examples/"*. It
-calls:
+### 4. Ask Claude
+
+Ask in plain words, and Claude picks the tool:
+
+- *"Check examples/answer_unsupported.txt against the refund policy in examples/"*
+- *"Is this answer grounded in this policy? Policy: … Answer: …"*
+- *"Using examples/refund_policy.txt, draft a reply about gift card refunds and check it before showing me."*
+
+### Tools
+
+Both tools are read-only and return the same result:
+`{overall, claims: [{claim, verdict, evidence, reason}], missing_required}`.
+
+| Tool | Arguments | Use it for |
+|---|---|---|
+| `check_answer` | `reference`, `answer` (text) | Text you paste, or a draft Claude just wrote. |
+| `check_answer_files` | `reference_path`, `answer_path` | Files, with paths relative to `GROUNDED_ROOT`. |
+
+Limits: empty input is rejected, and each text or file can be at most 200 KB. Problems come back as a
+readable tool error, for example `answer is empty: pass the full text to check.`, not a crash.
+
+A tool call and its result:
 
 ```json
 {
@@ -120,8 +227,6 @@ calls:
   }
 }
 ```
-
-and gets back this structured result:
 
 ```json
 {
@@ -153,30 +258,88 @@ and gets back this structured result:
 }
 ```
 
-## How the verdict logic works
+## Writing your reference document
 
-1. **Split:** the answer is split into sentences, then on `;`. It is split on `and` only when both sides
+The reference is plain UTF-8 text. The checker compares each claim with one reference sentence at a time,
+so the way you write the policy affects the results.
+
+- **One fact per sentence.** Sentences are split at `.`, `!` or `?` followed by a space, and at line
+  breaks. A fact spread over two sentences can't be fully matched.
+- **Mark required facts with `MUST:`.** A line that starts with `MUST:` holds a fact every answer should
+  include. Any that an answer leaves out are listed under "required facts the answer left out".
+- **Comments start with `#`.** Lines starting with `#` are ignored.
+- **Write numbers with their unit**, e.g. `14 days`, `$25`, `10%`. The number check compares number and
+  unit together. It converts number words ("fourteen" → 14) but not units ("two weeks" is not "14 days").
+
+```text
+# Example Store refund policy
+MUST: Items can be returned within 14 days of delivery.
+Digital products and gift cards are non-refundable.
+Sale items can only be returned for store credit.
+```
+
+See [examples/refund_policy.txt](examples/refund_policy.txt) for a complete example.
+
+## What the verdicts mean
+
+| Verdict | Meaning | What to do |
+|---|---|---|
+| **SUPPORTED** | A reference sentence covers at least 75% of the claim's words, and the numbers and negation agree. | Nothing. |
+| **PARTIAL** | A sentence covers between 40% and 75% of the claim's words. The `reason` lists the words that are missing. | Check the missing words: they are often an added detail. |
+| **UNSUPPORTED** | No sentence covers 40% of the claim, or the claim adds a number the matching sentence doesn't have. | Remove the claim, or add the fact to the policy. |
+| **CONTRADICTS** | The matching sentence has a different number, or the opposite negation ("refundable" vs "non-refundable"). | Fix the claim: it states something the policy says differently. |
+
+The **overall** verdict is SUPPORTED if every claim is supported, UNSUPPORTED if no claim is supported or
+partial, and PARTIAL otherwise.
+
+## How it works
+
+1. **Split.** The answer is split into sentences, then on `;`. It is split on `and` only when both sides
    have at least 3 content words, so "digital products and gift cards" stays one claim.
-2. **Normalize:** text is lowercased and punctuation removed. Stopwords are dropped, but negation words
+2. **Normalize.** Text is lowercased and punctuation removed. Stopwords are dropped, but negation words
    are kept. Suffixes are stripped lightly, `non-refundable` becomes `non refundable`, and `can't` becomes
    `can not`.
-3. **Match:** the evidence is the reference sentence that contains the largest share of the claim's
+3. **Match.** The evidence is the reference sentence that contains the largest share of the claim's
    content words ("coverage"). Jaccard similarity breaks ties.
 4. **Hard checks override the overlap score.** Every number+unit in the claim (`14 day`, `$25`, `10%`;
    number words are converted to digits) must appear in the evidence. The claim and evidence must also
    agree on negation. If a check fails against a sentence with its own conflicting value, the verdict is
    **CONTRADICTS**. If the evidence just has no number, it is **UNSUPPORTED**.
-5. **Threshold:** coverage of at least `SUPPORTED_MIN` (0.75) gives **SUPPORTED**. Coverage of at least
-   `PARTIAL_MIN` (0.40) gives **PARTIAL**, and the reason lists the missing words. Anything lower is
-   **UNSUPPORTED**, with evidence `null`.
-6. **Required facts:** reference lines starting with `MUST:` are required facts. Any that no
-   SUPPORTED or PARTIAL claim used as evidence are reported as left out.
+5. **Threshold.** Coverage of at least `SUPPORTED_MIN` gives **SUPPORTED**, at least `PARTIAL_MIN` gives
+   **PARTIAL**, and anything lower is **UNSUPPORTED** with evidence `null`.
+6. **Required facts.** `MUST:` lines that no SUPPORTED or PARTIAL claim used as evidence are reported as
+   left out.
 
-All thresholds are named constants at the top of `grounded/core.py`.
+### Tuning
+
+All the knobs are named constants at the top of [grounded/core.py](grounded/core.py):
+
+| Constant | Default | Effect |
+|---|---|---|
+| `SUPPORTED_MIN` | `0.75` | Coverage needed for SUPPORTED. Raise it to be stricter. |
+| `PARTIAL_MIN` | `0.40` | Below this, a sentence doesn't count as evidence at all. |
+| `MIN_SPLIT_WORDS` | `3` | Content words needed on each side of "and" before it splits a claim. |
+| `MIN_STEM_LEN` | `3` | Stemming never shortens a word below this many letters. |
+| `KEY_PREFIX` | `"MUST:"` | Prefix that marks a required fact in the reference. |
+
+The MCP server's limits are in [grounded/mcp_server.py](grounded/mcp_server.py): `MAX_TEXT_BYTES`
+(200,000) and `ROOT_ENV` (`GROUNDED_ROOT`).
+
+### Examples
+
+The `examples/` folder holds a policy and four answers. The tests assert these exact verdicts.
+
+| File | Per-claim verdicts | Overall |
+|---|---|---|
+| `answer_supported.txt` | 4 × SUPPORTED | SUPPORTED |
+| `answer_unsupported.txt` | 30 vs 14 days, "refundable" vs "non-refundable", an invented bonus | UNSUPPORTED |
+| `answer_partial.txt` | 2 × SUPPORTED, 1 × PARTIAL (adds "or a cash refund") | PARTIAL |
+| `answer_offtopic.txt` | warehouse and delivery talk, nothing matches | UNSUPPORTED |
 
 ## Where it gets it wrong
 
-These are real outputs from the current code against `examples/refund_policy.txt`:
+The checker compares words, not meaning. These are real outputs from the current code against
+`examples/refund_policy.txt`:
 
 - **Paraphrases and synonyms.** "You'll get your money back on the card you paid with" →
   UNSUPPORTED (overlap 0.17), although the policy says exactly this. "Two weeks" vs "14 days" →
@@ -198,6 +361,9 @@ These are real outputs from the current code against `examples/refund_policy.txt
   0.40. "Free return shipping" lands exactly on 0.40. Coverage also favours short claims, which are
   easy to cover.
 
+So treat UNSUPPORTED as "the policy doesn't say this in these words" rather than "this is false", and read
+the `evidence` and `reason` before acting on it.
+
 ## What I'd change with more time
 
 I would put an NLI (entailment/contradiction) or embedding model behind the same `check()` interface.
@@ -205,6 +371,12 @@ Overlap would still pick the candidate sentences and the number and negation che
 guards, but a model would make the final call. I'd turn the examples plus the failure cases above into a
 small labelled set (claim, gold verdict) and report accuracy for both backends. Thresholds would then be
 tuned on that set, not by eye.
+
+## Contributing
+
+Contributions are welcome, especially wrong-verdict reports with a reference and an answer that show the
+problem. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and guidelines,
+[SECURITY.md](SECURITY.md) for reporting vulnerabilities, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## License
 
