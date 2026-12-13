@@ -4,7 +4,7 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - 2026-12-13
+## [0.2.0] - 2026-12-14
 
 ### Added
 
@@ -34,5 +34,5 @@ All notable changes to this project are listed here. The format follows
 - Command-line tool, `python -m grounded REFERENCE ANSWER [--json]`.
 - Four example answers with tests, and a README section on known failure cases.
 
-[0.2.0]: https://github.com/Intersteller-AI/grounded-or-not/compare/a70f7ac...HEAD
+[0.2.0]: https://github.com/Intersteller-AI/grounded-or-not/compare/a70f7ac...v0.2.0
 [0.1.0]: https://github.com/Intersteller-AI/grounded-or-not/commit/a70f7ac
