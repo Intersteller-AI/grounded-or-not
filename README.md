@@ -38,7 +38,7 @@ tests need it.
 git clone https://github.com/Intersteller-AI/grounded-or-not.git && cd grounded-or-not
 python -m grounded examples/refund_policy.txt examples/answer_partial.txt          # table
 python -m grounded examples/refund_policy.txt examples/answer_partial.txt --json   # JSON
-pytest                                                                             # 15 tests
+pytest                                                                             # 15 tests (+18 with mcp)
 ```
 
 As a library:
@@ -59,6 +59,99 @@ The `examples/` folder holds a policy and four answers:
 | `answer_unsupported.txt` | 30 vs 14 days, "refundable" vs "non-refundable", an invented bonus | UNSUPPORTED |
 | `answer_partial.txt` | 2 × SUPPORTED, 1 × PARTIAL (adds "or a cash refund") | PARTIAL |
 | `answer_offtopic.txt` | warehouse and delivery talk, nothing matches | UNSUPPORTED |
+
+## Use it from Claude
+
+`grounded/mcp_server.py` is an MCP server (stdio) that lets Claude Code or Claude Desktop call the checker
+as a tool. It wraps the same functions: no network or LLM calls, and no telemetry. It needs the optional
+`mcp` extra; the core above stays dependency-free.
+
+```bash
+git clone https://github.com/Intersteller-AI/grounded-or-not.git && cd grounded-or-not
+python -m venv .venv && .venv/bin/pip install -e ".[mcp]"        # Windows: .venv\Scripts\pip
+# or without cloning: pip install "grounded-or-not[mcp] @ git+https://github.com/Intersteller-AI/grounded-or-not"
+```
+
+It provides two read-only tools, both returning `{overall, claims: [{claim, verdict, evidence, reason}],
+missing_required}`:
+
+- `check_answer(reference, answer)` checks two texts.
+- `check_answer_files(reference_path, answer_path)` reads two files. Paths are relative to the folder in
+  `GROUNDED_ROOT`, and anything outside that folder is refused. If `GROUNDED_ROOT` is unset, file access
+  is off.
+
+Empty input, and texts or files over 200 KB, come back as readable tool errors.
+
+**Claude Code.** Run this from the repo folder; it uses absolute paths, so it works from anywhere after that:
+
+```bash
+claude mcp add grounded -e GROUNDED_ROOT="$(pwd)" -- "$(pwd)/.venv/bin/grounded-mcp"
+claude mcp list        # should show: grounded: ... - ✔ Connected
+```
+
+On Windows, use `.venv\Scripts\grounded-mcp.exe` instead. `python -m grounded.mcp_server` also works as the
+command.
+
+**Claude Desktop.** Add this to `claude_desktop_config.json` and restart the app:
+
+```json
+{
+  "mcpServers": {
+    "grounded": {
+      "command": "/absolute/path/to/grounded-or-not/.venv/bin/grounded-mcp",
+      "args": [],
+      "env": { "GROUNDED_ROOT": "/absolute/path/to/grounded-or-not" }
+    }
+  }
+}
+```
+
+On Windows, escape the backslashes, e.g. `"C:\\path\\to\\grounded-or-not\\.venv\\Scripts\\grounded-mcp.exe"`.
+
+**Example.** Ask Claude to *"check examples/answer_unsupported.txt against the refund policy in examples/"*. It
+calls:
+
+```json
+{
+  "name": "check_answer_files",
+  "arguments": {
+    "reference_path": "examples/refund_policy.txt",
+    "answer_path": "examples/answer_unsupported.txt"
+  }
+}
+```
+
+and gets back this structured result:
+
+```json
+{
+  "overall": "UNSUPPORTED",
+  "claims": [
+    {
+      "claim": "You can return items within 30 days of delivery",
+      "verdict": "CONTRADICTS",
+      "evidence": "Items can be returned within 14 days of delivery.",
+      "reason": "number mismatch: claim says 30 day, evidence has 14 day"
+    },
+    {
+      "claim": "Gift cards are refundable",
+      "verdict": "CONTRADICTS",
+      "evidence": "Digital products and gift cards are non-refundable.",
+      "reason": "negation mismatch: only the evidence is negated"
+    },
+    {
+      "claim": "Every refund includes a 10% loyalty bonus",
+      "verdict": "UNSUPPORTED",
+      "evidence": null,
+      "reason": "no reference sentence covers this (best overlap 0.20)"
+    }
+  ],
+  "missing_required": [
+    "Items can be returned within 14 days of delivery.",
+    "Returned items must be unused and in their original packaging."
+  ]
+}
+```
 
 ## How the verdict logic works
 
