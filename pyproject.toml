@@ -33,6 +33,7 @@ mcp = ["mcp>=2.3,<3"]
 test = ["pytest>=7"]
 
 [project.scripts]
+grounded = "grounded.__main__:main"
 grounded-mcp = "grounded.mcp_server:main"
 
 [project.urls]

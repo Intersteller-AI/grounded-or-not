@@ -1,0 +1,69 @@
+name: Grounded or not
+description: Fail the job when AI answers state numbers, rules or facts that your policy document doesn't support.
+author: Priyanshu Sahu
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  reference:
+    description: Policy or reference text file that the answers should rely on.
+    required: true
+  answers:
+    description: >
+      What to check, one per line: answer text files, folders (every .txt file directly inside),
+      or .jsonl files with one {"id": "...", "answer": "..."} object per line.
+    required: true
+  fail-on:
+    description: >
+      Comma-separated problems that fail the job: CONTRADICTS, UNSUPPORTED, PARTIAL, MISSING
+      (MISSING = a required MUST: fact left out).
+    required: false
+    default: CONTRADICTS,UNSUPPORTED,MISSING
+  python-version:
+    description: Python version to run the checker with (3.10 or newer).
+    required: false
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Check answers against the reference
+      shell: bash
+      env:
+        # Inputs reach the script only through env vars, never pasted into it.
+        GROUNDED_REFERENCE: ${{ inputs.reference }}
+        GROUNDED_ANSWERS: ${{ inputs.answers }}
+        GROUNDED_FAIL_ON: ${{ inputs.fail-on }}
+        PYTHONPATH: ${{ github.action_path }}
+        COLUMNS: "160"
+      run: |
+        answers=()
+        while IFS= read -r line; do
+          line="${line#"${line%%[![:space:]]*}"}"; line="${line%"${line##*[![:space:]]}"}"
+          [ -n "$line" ] && answers+=("$line")
+        done <<< "$GROUNDED_ANSWERS"
+        if [ ${#answers[@]} -eq 0 ]; then
+          echo "::error::grounded-or-not: the answers input is empty"
+          exit 2
+        fi
+
+        out="$RUNNER_TEMP/grounded-report.txt"
+        set +e
+        python -m grounded "$GROUNDED_REFERENCE" "${answers[@]}" --fail-on "$GROUNDED_FAIL_ON" | tee "$out"
+        code=${PIPESTATUS[0]}
+        set -e
+
+        {
+          echo "### Grounded or not"
+          echo '```text'
+          cat "$out"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$code" -eq 1 ]; then
+          echo "::error::grounded-or-not: answers failed the check (--fail-on $GROUNDED_FAIL_ON). See the report above."
+        fi
+        exit "$code"

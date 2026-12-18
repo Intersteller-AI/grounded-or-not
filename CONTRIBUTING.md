@@ -26,20 +26,22 @@ python -m venv .venv
 .venv/bin/pytest -v                          # Windows: .venv\Scripts\pytest -v
 ```
 
-With the `mcp` extra installed, all 33 tests run. With pytest alone, the 15 core tests run and
+With the `mcp` extra installed, all 57 tests run. With pytest alone, the 39 core tests run and
 `tests/test_mcp_server.py` is skipped.
 
-CI runs two jobs on every push and pull request:
+CI runs three jobs on every push and pull request:
 
 - **pytest** on Python 3.10–3.14 with only pytest installed. This proves the core still has no
   dependencies.
 - **pytest with MCP SDK** on Python 3.10 and 3.14 with the `mcp` extra. This runs every test, including
   one that starts the real stdio server.
+- **GitHub Action** on Linux and Windows. It runs `action.yml` from the repo the way a user's workflow
+  would, and checks that it passes a grounded answer and fails one with contradictions.
 
 ## Ground rules
 
-1. **The core stays standard-library only.** `grounded/core.py`, `grounded/__init__.py` and
-   `grounded/__main__.py` must not import third-party packages. Optional integrations, like the MCP
+1. **The core stays standard-library only.** `grounded/core.py`, `grounded/gate.py`,
+   `grounded/__init__.py` and `grounded/__main__.py` must not import third-party packages. Optional integrations, like the MCP
    server, go in their own module behind an extra in `pyproject.toml`.
 2. **Deterministic, offline, private.** No network calls, no LLM calls, no telemetry, and no randomness.
    The same input must always give the same output.

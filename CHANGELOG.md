@@ -4,6 +4,23 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `--fail-on` for the CLI: exit with code 1 when any answer has a CONTRADICTS, UNSUPPORTED or PARTIAL
+  claim, or leaves out a required fact (MISSING). Bad arguments and unreadable files exit with code 2.
+- Batch mode: check several answer files, a folder of `.txt` files, or a `.jsonl` file of answers in one
+  run, with a one-line-per-answer report and a JSON summary.
+- `assert_grounded(reference, answer, fail_on=...)` for pytest and other test runners.
+- A GitHub Action (`action.yml`) that runs the check and writes the report to the job summary, plus a CI
+  job that tests it on Linux and Windows.
+- A `grounded` console command, installed with the package.
+
+### Changed
+
+- Missing files now give a short error with exit code 2 instead of a Python traceback.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

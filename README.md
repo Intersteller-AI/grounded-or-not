@@ -12,8 +12,10 @@ document supports it, which sentence it matched, and why.
 
 - **Deterministic.** The same input always gives the same verdict. No LLM, no model, no network calls.
 - **No dependencies.** The core is the Python standard library only.
-- **Three ways to use it:** a command-line tool, a Python function, and an MCP server so Claude can call
-  it as a tool.
+- **Fails the build when it should.** `--fail-on CONTRADICTS` gives exit code 1, so you can run it in CI
+  over a folder or a JSONL file of answers, or use the [GitHub Action](#use-it-in-ci).
+- **Four ways to use it:** a command-line tool, a Python function (with a pytest helper), a GitHub Action,
+  and an MCP server so Claude can call it as a tool.
 
 ```text
 #  | VERDICT     | CLAIM                        | EVIDENCE                     | REASON
@@ -39,6 +41,7 @@ Required facts the answer left out:
 - [Quick start](#quick-start)
 - [Use it from the command line](#use-it-from-the-command-line)
 - [Use it from Python](#use-it-from-python)
+- [Use it in CI](#use-it-in-ci)
 - [Use it from Claude (MCP server)](#use-it-from-claude-mcp-server)
 - [Writing your reference document](#writing-your-reference-document)
 - [What the verdicts mean](#what-the-verdicts-mean)
@@ -61,20 +64,23 @@ That prints the table above. To run the tests, install pytest and run it from th
 
 ```bash
 pip install pytest
-pytest            # 15 tests; the MCP tests are skipped unless the mcp extra is installed
+pytest            # 39 tests; the MCP tests are skipped unless the mcp extra is installed
 ```
 
 ## Use it from the command line
 
 ```bash
-python -m grounded REFERENCE_FILE ANSWER_FILE [--json]
+python -m grounded REFERENCE_FILE ANSWER [ANSWER ...] [--json] [--fail-on LIST]
 ```
+
+After `pip install`, the `grounded` command does the same thing.
 
 | Argument | Meaning |
 |---|---|
 | `REFERENCE_FILE` | The policy or document the answer should rely on (UTF-8 text). |
-| `ANSWER_FILE` | The AI-written answer to check (UTF-8 text). |
+| `ANSWER` | What to check: an answer text file, a folder (every `.txt` file directly inside it), or a `.jsonl` file. You can give several. |
 | `--json` | Print JSON instead of the table, for scripts and pipelines. |
+| `--fail-on LIST` | Exit with code 1 if any answer has one of these: `CONTRADICTS`, `UNSUPPORTED`, `PARTIAL`, `MISSING` (a required fact left out). Comma-separated, any case. |
 
 The table wraps to fit your terminal width. It ends with an overall verdict and any [required facts](#writing-your-reference-document)
 the answer left out. With `--json` you get the same information:
@@ -94,8 +100,54 @@ the answer left out. With `--json` you get the same information:
 }
 ```
 
-(Shortened; the real output lists every claim.) The command always exits with code 0. Read `overall` to
-decide what to do in a script.
+(Shortened; the real output lists every claim.)
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Every answer passed `--fail-on`, or you didn't pass `--fail-on`. |
+| `1` | At least one answer has a problem that `--fail-on` lists. |
+| `2` | Bad arguments, or a file that can't be read. |
+
+Without `--fail-on` the command always exits with 0, as it did before 0.3.0. With it, the output ends
+with a line like `Result: FAIL (--fail-on CONTRADICTS: 2 problems)`, and `--json` adds a `gate` block:
+`{"fail_on": [...], "passed": false, "problems": [...]}`.
+
+### Checking many answers at once
+
+Give several files, a folder, or a JSONL file, and you get one line per answer plus the problems under
+each one:
+
+```bash
+python -m grounded examples/refund_policy.txt examples/ --fail-on CONTRADICTS,UNSUPPORTED,MISSING
+```
+
+```text
+FAIL  examples/answer_offtopic.txt     UNSUPPORTED  (UNSUPPORTED: 2, MISSING: 2)
+        UNSUPPORTED: Our warehouse ships orders from Ohio [no reference sentence covers this (best overlap 0.25)]
+        ...
+FAIL  examples/answer_partial.txt      PARTIAL      (SUPPORTED: 2, PARTIAL: 1, MISSING: 1)
+        MISSING: Returned items must be unused and in their original packaging.
+pass  examples/answer_supported.txt    SUPPORTED    (SUPPORTED: 4)
+FAIL  examples/answer_unsupported.txt  UNSUPPORTED  (CONTRADICTS: 2, UNSUPPORTED: 1, MISSING: 2)
+        CONTRADICTS: You can return items within 30 days of delivery [number mismatch: claim says 30 day, evidence has 14 day]
+        ...
+
+Checked 4 answers: UNSUPPORTED: 2, PARTIAL: 1, SUPPORTED: 1
+Result: FAIL (--fail-on CONTRADICTS,UNSUPPORTED,MISSING: 3 of 4 answers failed)
+```
+
+A folder skips the reference file if it sits in the same folder. In a JSONL file, each line is one
+answer, for example exported chat transcripts:
+
+```json
+{"id": "ticket-1042", "answer": "You can return it within 30 days."}
+{"id": "ticket-1043", "answer": "Gift cards are non-refundable."}
+```
+
+`id` is optional; without it the answer is named `file.jsonl:LINE`. With `--json`, batch output is
+`{"answers": [{"id", "overall", "claims", "missing_required", "gate"}], "summary": {...}}`.
 
 ## Use it from Python
 
@@ -114,6 +166,58 @@ for r in results:
 ```
 
 `check` returns a list of plain dicts, so you can log them, store them, or turn them into JSON directly.
+
+### In tests
+
+`assert_grounded` raises `AssertionError` that lists every problem, so a bot's answers can live in your
+test suite:
+
+```python
+from grounded import assert_grounded
+
+def test_refund_answer_matches_policy():
+    answer = my_bot.reply("Can I return a gift card?")      # your bot
+    assert_grounded(policy, answer)                          # fails on CONTRADICTS, UNSUPPORTED, MISSING
+    assert_grounded(policy, answer, fail_on="CONTRADICTS")   # or only on contradictions
+```
+
+On a pass it returns the same report as the CLI's `--json`.
+
+## Use it in CI
+
+The repo is also a GitHub Action. It installs nothing beyond Python, prints the report in the job log
+and the job summary, and fails the step when an answer has a problem listed in `fail-on`.
+
+```yaml
+# .github/workflows/policy-check.yml
+name: policy check
+on: [pull_request]
+jobs:
+  grounded:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Intersteller-AI/grounded-or-not@master   # pin a release tag or commit SHA
+        with:
+          reference: policies/refunds.txt
+          answers: |
+            tests/bot-answers/
+            exports/transcripts.jsonl
+          fail-on: CONTRADICTS,UNSUPPORTED,MISSING
+```
+
+| Input | Default | Meaning |
+|---|---|---|
+| `reference` | required | The policy file. |
+| `answers` | required | Answer files, folders or `.jsonl` files, one per line. |
+| `fail-on` | `CONTRADICTS,UNSUPPORTED,MISSING` | What fails the step. Add `PARTIAL` to be stricter. |
+| `python-version` | `3.12` | Python used to run the checker. |
+
+Without the action, any CI system can run the CLI directly, since `--fail-on` sets the exit code:
+
+```bash
+python -m grounded policies/refunds.txt tests/bot-answers/ --fail-on CONTRADICTS,UNSUPPORTED
+```
 
 ## Use it from Claude (MCP server)
 
