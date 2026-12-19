@@ -29,6 +29,8 @@ jobs:
         run: |
           python -m grounded examples/refund_policy.txt examples/answer_partial.txt
           python -m grounded examples/refund_policy.txt examples/answer_unsupported.txt --json
+          code=0; python -m grounded examples/refund_policy.txt examples/ --fail-on CONTRADICTS,UNSUPPORTED,MISSING || code=$?
+          test "$code" -eq 1   # the gate must fail on the example answers
 
   mcp:
     # Separate job so the core job above stays dependency-free (its MCP tests are skipped).
@@ -53,3 +55,35 @@ jobs:
         run: pytest -v
       - name: Check the console script is installed
         run: command -v grounded-mcp
+
+  action:
+    # Runs the repo's own action.yml the way a user's workflow would.
+    name: GitHub Action (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: A grounded answer passes
+        uses: ./
+        with:
+          reference: examples/refund_policy.txt
+          answers: examples/answer_supported.txt
+      - name: Answers with contradictions fail
+        id: should_fail
+        continue-on-error: true
+        uses: ./
+        with:
+          reference: examples/refund_policy.txt
+          answers: |
+            examples/answer_supported.txt
+            examples/answer_unsupported.txt
+          fail-on: CONTRADICTS
+      - name: Check that the previous step failed
+        if: steps.should_fail.outcome != 'failure'
+        shell: bash
+        run: |
+          echo "::error::the action passed answers that contradict the policy"
+          exit 1

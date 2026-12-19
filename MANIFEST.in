@@ -1,0 +1,3 @@
+# Extra files for the source distribution, so its tests can run.
+include CHANGELOG.md pytest.ini
+recursive-include examples *.txt
