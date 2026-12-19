@@ -4,7 +4,7 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - Unreleased
 
 ### Added
 
@@ -15,7 +15,9 @@ All notable changes to this project are listed here. The format follows
 - `assert_grounded(reference, answer, fail_on=...)` for pytest and other test runners.
 - A GitHub Action (`action.yml`) that runs the check and writes the report to the job summary, plus a CI
   job that tests it on Linux and Windows.
-- A `grounded` console command, installed with the package.
+- `grounded` and `grounded-or-not` console commands, installed with the package, so
+  `uvx grounded-or-not POLICY ANSWER` runs it without a manual install.
+- A release workflow that publishes to PyPI with trusted publishing when a `v*` tag is pushed.
 
 ### Changed
 
@@ -51,5 +53,6 @@ All notable changes to this project are listed here. The format follows
 - Command-line tool, `python -m grounded REFERENCE ANSWER [--json]`.
 - Four example answers with tests, and a README section on known failure cases.
 
+[0.3.0]: https://github.com/Intersteller-AI/grounded-or-not/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Intersteller-AI/grounded-or-not/compare/a70f7ac...v0.2.0
 [0.1.0]: https://github.com/Intersteller-AI/grounded-or-not/commit/a70f7ac

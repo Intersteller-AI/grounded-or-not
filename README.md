@@ -1,7 +1,8 @@
 # Grounded or not
 
 [![tests](https://github.com/Intersteller-AI/grounded-or-not/actions/workflows/tests.yml/badge.svg)](https://github.com/Intersteller-AI/grounded-or-not/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/grounded-or-not.svg)](https://pypi.org/project/grounded-or-not/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Intersteller-AI/grounded-or-not/blob/master/LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 
 **Check whether an AI answer actually says what your policy says.**
@@ -52,7 +53,22 @@ Required facts the answer left out:
 
 ## Quick start
 
-You need Python 3.10 or newer. Nothing else is required to run the checker.
+You need Python 3.10 or newer. The package has no dependencies.
+
+With [uv](https://docs.astral.sh/uv/), run it without installing anything:
+
+```bash
+uvx grounded-or-not policy.txt answer.txt
+```
+
+Or install it with pip, which gives you the `grounded` command:
+
+```bash
+pip install grounded-or-not
+grounded policy.txt answer.txt
+```
+
+To try it on the examples in this repo:
 
 ```bash
 git clone https://github.com/Intersteller-AI/grounded-or-not.git
@@ -73,7 +89,7 @@ pytest            # 39 tests; the MCP tests are skipped unless the mcp extra is 
 python -m grounded REFERENCE_FILE ANSWER [ANSWER ...] [--json] [--fail-on LIST]
 ```
 
-After `pip install`, the `grounded` command does the same thing.
+After `pip install grounded-or-not`, the `grounded` command (or `grounded-or-not`) does the same thing.
 
 | Argument | Meaning |
 |---|---|
@@ -230,6 +246,13 @@ and makes no network or LLM calls.
 
 The MCP server needs the official MCP Python SDK. The core checker doesn't, so it is an optional extra.
 
+```bash
+pip install "grounded-or-not[mcp]"
+```
+
+With uv you can skip this step: the `uvx` command under [Register it](#3-register-it) installs it on first
+run. To install from a clone instead, so you can edit the code:
+
 macOS / Linux:
 
 ```bash
@@ -246,8 +269,6 @@ python -m venv .venv
 .venv\Scripts\pip install -e ".[mcp]"
 ```
 
-Without cloning: `pip install "grounded-or-not[mcp] @ git+https://github.com/Intersteller-AI/grounded-or-not"`.
-
 This installs a `grounded-mcp` command. `python -m grounded.mcp_server` starts the same server.
 
 ### 2. Choose which folder it may read
@@ -259,7 +280,14 @@ or at the repo folder to try the examples.
 
 ### 3. Register it
 
-**Claude Code.** Run this in the repo folder:
+**Claude Code with uv.** No install step, and it works from any folder. Set `GROUNDED_ROOT` to your
+policies folder:
+
+```bash
+claude mcp add grounded -e GROUNDED_ROOT=/path/to/policies -- uvx --from "grounded-or-not[mcp]" grounded-mcp
+```
+
+**Claude Code from a clone.** Run this in the repo folder:
 
 ```bash
 # macOS / Linux
@@ -382,7 +410,7 @@ Digital products and gift cards are non-refundable.
 Sale items can only be returned for store credit.
 ```
 
-See [examples/refund_policy.txt](examples/refund_policy.txt) for a complete example.
+See [examples/refund_policy.txt](https://github.com/Intersteller-AI/grounded-or-not/blob/master/examples/refund_policy.txt) for a complete example.
 
 ## What the verdicts mean
 
@@ -416,7 +444,7 @@ partial, and PARTIAL otherwise.
 
 ### Tuning
 
-All the knobs are named constants at the top of [grounded/core.py](grounded/core.py):
+All the knobs are named constants at the top of [grounded/core.py](https://github.com/Intersteller-AI/grounded-or-not/blob/master/grounded/core.py):
 
 | Constant | Default | Effect |
 |---|---|---|
@@ -426,7 +454,7 @@ All the knobs are named constants at the top of [grounded/core.py](grounded/core
 | `MIN_STEM_LEN` | `3` | Stemming never shortens a word below this many letters. |
 | `KEY_PREFIX` | `"MUST:"` | Prefix that marks a required fact in the reference. |
 
-The MCP server's limits are in [grounded/mcp_server.py](grounded/mcp_server.py): `MAX_TEXT_BYTES`
+The MCP server's limits are in [grounded/mcp_server.py](https://github.com/Intersteller-AI/grounded-or-not/blob/master/grounded/mcp_server.py): `MAX_TEXT_BYTES`
 (200,000) and `ROOT_ENV` (`GROUNDED_ROOT`).
 
 ### Examples
@@ -479,9 +507,9 @@ tuned on that set, not by eye.
 ## Contributing
 
 Contributions are welcome, especially wrong-verdict reports with a reference and an answer that show the
-problem. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and guidelines,
-[SECURITY.md](SECURITY.md) for reporting vulnerabilities, and [CHANGELOG.md](CHANGELOG.md) for what changed.
+problem. See [CONTRIBUTING.md](https://github.com/Intersteller-AI/grounded-or-not/blob/master/CONTRIBUTING.md) for setup, tests and guidelines,
+[SECURITY.md](https://github.com/Intersteller-AI/grounded-or-not/blob/master/SECURITY.md) for reporting vulnerabilities, and [CHANGELOG.md](https://github.com/Intersteller-AI/grounded-or-not/blob/master/CHANGELOG.md) for what changed.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/Intersteller-AI/grounded-or-not/blob/master/LICENSE).

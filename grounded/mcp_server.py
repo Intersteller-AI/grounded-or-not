@@ -12,10 +12,17 @@ import os
 from pathlib import Path
 from typing import Annotated, Literal
 
-from mcp.server import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
-from pydantic import BaseModel, Field
+try:
+    from mcp.server import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+    from mcp.types import ToolAnnotations
+    from pydantic import BaseModel, Field
+except ModuleNotFoundError as e:
+    if (e.name or "").split(".")[0] not in ("mcp", "pydantic"):
+        raise
+    # A plain `pip install grounded-or-not` has no MCP SDK: say how to get it, without a traceback.
+    raise SystemExit('grounded-mcp needs the MCP SDK. Install it with: pip install "grounded-or-not[mcp]"\n'
+                     'or run the server with: uvx --from "grounded-or-not[mcp]" grounded-mcp') from None
 
 from .core import check, missing_facts, overall
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grounded-or-not"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic checker: which parts of an AI support answer a policy document supports"
 readme = "README.md"
 license = "MIT"
@@ -34,9 +34,11 @@ test = ["pytest>=7"]
 
 [project.scripts]
 grounded = "grounded.__main__:main"
+grounded-or-not = "grounded.__main__:main"  # so `uvx grounded-or-not ...` works
 grounded-mcp = "grounded.mcp_server:main"
 
 [project.urls]
+Homepage = "https://github.com/Intersteller-AI/grounded-or-not"
 Repository = "https://github.com/Intersteller-AI/grounded-or-not"
 Issues = "https://github.com/Intersteller-AI/grounded-or-not/issues"
 Changelog = "https://github.com/Intersteller-AI/grounded-or-not/blob/master/CHANGELOG.md"

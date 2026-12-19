@@ -67,6 +67,30 @@ CI runs three jobs on every push and pull request:
 - [ ] README and CHANGELOG are updated if users will notice the change
 - [ ] No secrets, private data or code you don't have the right to share
 
+## Releasing
+
+For maintainers. Releases go to [PyPI](https://pypi.org/project/grounded-or-not/) through
+`.github/workflows/release.yml`, which uses PyPI trusted publishing, so no API token is stored anywhere.
+
+One-time setup, done on pypi.org by the maintainer:
+
+1. Sign in to PyPI, open *Your projects → Publishing*, and add a pending publisher for a new project:
+   project name `grounded-or-not`, owner `Intersteller-AI`, repository `grounded-or-not`, workflow
+   `release.yml`, environment `pypi`.
+2. Optional: in the GitHub repo settings, open *Environments → pypi* and add yourself as a required
+   reviewer, so every upload waits for a click.
+
+Each release:
+
+1. Set `version` in `pyproject.toml` and change the CHANGELOG heading from `Unreleased` to the date.
+2. Merge to `master`, then tag that commit and push the tag:
+   `git tag v0.3.0 && git push origin v0.3.0`.
+3. The workflow checks that the tag matches `version`, builds the sdist and wheel, runs
+   `twine check`, installs the wheel and runs it on an example, then publishes.
+
+PyPI never lets a version be uploaded twice, even after deleting it, so a broken release needs a new
+version number.
+
 ## Code of conduct
 
 Be respectful and assume good intent. Harassment, insults and personal attacks aren't welcome in issues,
